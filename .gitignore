@@ -1,2 +1,15 @@
 /cache/
 /config/development/
+
+# Ignore student data and exports
+*.csv
+*.xlsx
+*.xls
+
+# Ignore Python cache and environments
+__pycache__/
+*.pyc
+.env
+venv/
+env/
+.venv/
