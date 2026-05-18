@@ -16,7 +16,11 @@ def clean_var_name(name):
     """Safely converts messy CSV headers into Python-safe variable names."""
     name = str(name).replace('%', 'pct')
     clean = re.sub(r'\W+', '_', name.strip())
-    return clean.strip('_')
+    clean = clean.strip('_')
+    # Prevent Python syntax errors if the column starts with a number
+    if re.match(r'^\d', clean):
+        clean = 'var_' + clean
+    return clean
 
 def to_excel(df):
     """Converts a dataframe to an Excel file in memory."""
@@ -120,7 +124,11 @@ if not st.session_state.gs_df.empty:
     
     # 1. Merge datasets
     if not st.session_state.ic_df.empty:
-        merged_df = pd.merge(st.session_state.gs_df, st.session_state.ic_df, on='Email', how='outer')
+        if 'Email' in st.session_state.ic_df.columns and 'Email' in st.session_state.gs_df.columns:
+            merged_df = pd.merge(st.session_state.gs_df, st.session_state.ic_df, on='Email', how='outer')
+        else:
+            st.error("❌ The iClicker dataset is missing an 'Email' column. Cannot merge data.")
+            st.stop()
     else:
         merged_df = st.session_state.gs_df.copy()
         
@@ -196,8 +204,17 @@ export(Attendance, Exams_Total, Project, Final_Grade)
         try:
             # --- PREPARE MATH ENVIRONMENT ---
             context = {col: merged_df[col] for col in merged_df.columns}
-            context['max'] = np.maximum
-            context['min'] = np.minimum
+            # Create custom functions to handle multiple arguments
+            def safe_max(*args):
+                if not args: return 0
+                return np.max(np.nan_to_num(np.array(args), nan=0.0), axis=0)
+
+            def safe_min(*args):
+                if not args: return 0
+                return np.min(np.nan_to_num(np.array(args), nan=0.0), axis=0)
+
+            context['max'] = safe_max
+            context['min'] = safe_min
             context['abs'] = np.abs
             context['np'] = np
             context['export_list'] = [] # Stores user requested export columns
